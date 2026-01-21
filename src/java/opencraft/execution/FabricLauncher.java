@@ -411,54 +411,6 @@ public class FabricLauncher {
     }
   }
 
-  private static void addLibrariesToClasspath(JsonNode versionRoot, Path baseDir, List<String> classpath) {
-    JsonNode libraries = versionRoot.path("libraries");
-    for (JsonNode lib : libraries) {
-      // Check if this library is allowed for current OS/arch
-      if (!isLibraryAllowed(lib))
-        continue;
-
-      JsonNode artifactNode = lib.path("downloads").path("artifact");
-      if (!artifactNode.isMissingNode()) {
-        String path = artifactNode.get("path").asText();
-        Path libPath = baseDir.resolve("libraries").resolve(path);
-        if (Files.exists(libPath)) {
-          classpath.add(libPath.toAbsolutePath().toString());
-        }
-      }
-
-      // For libraries that don't have download info (like Fabric libraries)
-      if (artifactNode.isMissingNode() && lib.has("name")) {
-        String name = lib.get("name").asText();
-        String[] parts = name.split(":");
-        if (parts.length >= 3) {
-          String group = parts[0].replace('.', '/');
-          String artifact = parts[1];
-          String version = parts[2];
-          String fileName = artifact + "-" + version + ".jar";
-          Path libPath = baseDir.resolve("libraries").resolve(group).resolve(artifact).resolve(version)
-              .resolve(fileName);
-          if (Files.exists(libPath)) {
-            classpath.add(libPath.toAbsolutePath().toString());
-          }
-        }
-      }
-
-      // Native libraries
-      JsonNode classifiers = lib.path("downloads").path("classifiers");
-      if (!classifiers.isMissingNode()) {
-        String nativeKey = getNativeClassifier();
-        if (nativeKey != null && classifiers.has(nativeKey)) {
-          JsonNode nativeLib = classifiers.get(nativeKey);
-          String path = nativeLib.get("path").asText();
-          Path libPath = baseDir.resolve("libraries").resolve(path);
-          if (Files.exists(libPath)) {
-            classpath.add(libPath.toAbsolutePath().toString());
-          }
-        }
-      }
-    }
-  }
 
   private static boolean isLibraryAllowed(JsonNode lib) {
     JsonNode rules = lib.path("rules");

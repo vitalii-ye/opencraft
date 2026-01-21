@@ -18,8 +18,7 @@ import java.util.List;
 public class ShadersDialog extends JDialog {
   private static final long serialVersionUID = 1L;
 
-  @SuppressWarnings("serial")
-  private final MinecraftVersion version;
+  // @SuppressWarnings("serial")
   private final String gameVersion;
 
   private JTextField searchField;
@@ -38,10 +37,9 @@ public class ShadersDialog extends JDialog {
   private static final Color TEXT_COLOR = Color.WHITE;
   private static final Color ACCENT_COLOR = new Color(156, 39, 176); // Purple for shaders
 
-  @SuppressWarnings({ "this-escape", "serial" })
+  @SuppressWarnings({ "this-escape" })
   public ShadersDialog(Frame parent, MinecraftVersion version) {
     super(parent, "Manage Shaders - " + version.getDisplayName(), true);
-    this.version = version;
     this.gameVersion = version.getBaseGameVersion();
 
     initializeUI();
