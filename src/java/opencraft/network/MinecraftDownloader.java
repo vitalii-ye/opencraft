@@ -14,7 +14,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
-import opencraft.network.MinecraftVersionManager;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -144,9 +143,6 @@ public class MinecraftDownloader {
     return mapper.readTree(response.body());
   }
 
-  private static void downloadFile(String url, Path dest) throws IOException, InterruptedException {
-      downloadFile(url, dest, null);
-  }
 
   private static void downloadFile(String url, Path dest, Consumer<String> logger) throws IOException, InterruptedException {
     if (Files.exists(dest))

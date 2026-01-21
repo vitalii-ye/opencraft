@@ -3,7 +3,6 @@ package opencraft.ui;
 import opencraft.mods.InstalledMod;
 import opencraft.mods.ModManager;
 import opencraft.network.MinecraftVersionManager.MinecraftVersion;
-import opencraft.network.ModrinthApiClient;
 import opencraft.network.ModrinthApiClient.ModrinthProject;
 
 import javax.swing.*;
@@ -17,11 +16,7 @@ import java.util.List;
  */
 public class ModsDialog extends JDialog {
   private static final long serialVersionUID = 1L;
-
-  @SuppressWarnings("serial")
-  private final MinecraftVersion version;
   private final String gameVersion;
-
   private JTextField searchField;
   private JButton searchButton;
   private DefaultListModel<ModrinthProject> searchResultsModel;
@@ -37,10 +32,9 @@ public class ModsDialog extends JDialog {
   private static final Color TEXT_COLOR = Color.WHITE;
   private static final Color ACCENT_COLOR = new Color(76, 175, 80);
 
-  @SuppressWarnings({ "this-escape", "serial" })
+  @SuppressWarnings({ "this-escape" })
   public ModsDialog(Frame parent, MinecraftVersion version) {
     super(parent, "Manage Mods - " + version.getDisplayName(), true);
-    this.version = version;
     this.gameVersion = version.getBaseGameVersion();
 
     initializeUI();

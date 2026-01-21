@@ -43,9 +43,6 @@ public class VersionCacheManager {
         private long timestamp;
         private String etag;
 
-        public CacheMetadata() {
-        }
-
         public CacheMetadata(long timestamp, String etag) {
             this.timestamp = timestamp;
             this.etag = etag;
@@ -55,16 +52,8 @@ public class VersionCacheManager {
             return timestamp;
         }
 
-        public void setTimestamp(long timestamp) {
-            this.timestamp = timestamp;
-        }
-
         public String getEtag() {
             return etag;
-        }
-
-        public void setEtag(String etag) {
-            this.etag = etag;
         }
     }
 

@@ -18,12 +18,7 @@ import java.util.List;
  */
 public class UnifiedModsDialog extends JDialog {
   private static final long serialVersionUID = 1L;
-
-  @SuppressWarnings("serial")
-  private final MinecraftVersion version;
   private final String gameVersion;
-
-  // Colors matching the main launcher theme
   private static final Color BG_COLOR = new Color(20, 20, 20);
   private static final Color PANEL_COLOR = new Color(30, 30, 30);
   private static final Color INPUT_COLOR = new Color(45, 45, 45);
@@ -31,10 +26,9 @@ public class UnifiedModsDialog extends JDialog {
   private static final Color MODS_ACCENT_COLOR = new Color(76, 175, 80); // Green
   private static final Color SHADERS_ACCENT_COLOR = new Color(156, 39, 176); // Purple
 
-  @SuppressWarnings({ "this-escape", "serial" })
+  @SuppressWarnings({ "this-escape" })
   public UnifiedModsDialog(Frame parent, MinecraftVersion version) {
     super(parent, "Manage Mods & Shaders - " + version.getDisplayName(), true);
-    this.version = version;
     this.gameVersion = version.getBaseGameVersion();
 
     initializeUI();
