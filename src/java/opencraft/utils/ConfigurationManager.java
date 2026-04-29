@@ -9,6 +9,8 @@ public class ConfigurationManager {
     private static final String CONFIG_FILE = "launcher_options.txt";
     private static final String KEY_USERNAME = "username";
     private static final String KEY_LAST_VERSION = "lastVersion";
+    private static final String KEY_JAVA_21_PATH = "java21Path";
+    private static final String KEY_JAVA_25_PATH = "java25Path";
     
     private final Properties properties;
     private final Path configPath;
@@ -51,5 +53,29 @@ public class ConfigurationManager {
 
     public void setLastUsedVersion(String version) {
         properties.setProperty(KEY_LAST_VERSION, version);
+    }
+
+    public String getJava21Path() {
+        return properties.getProperty(KEY_JAVA_21_PATH);
+    }
+
+    public void setJava21Path(String javaPath) {
+        if (javaPath == null) {
+            properties.remove(KEY_JAVA_21_PATH);
+        } else {
+            properties.setProperty(KEY_JAVA_21_PATH, javaPath);
+        }
+    }
+
+    public String getJava25Path() {
+        return properties.getProperty(KEY_JAVA_25_PATH);
+    }
+
+    public void setJava25Path(String javaPath) {
+        if (javaPath == null) {
+            properties.remove(KEY_JAVA_25_PATH);
+        } else {
+            properties.setProperty(KEY_JAVA_25_PATH, javaPath);
+        }
     }
 }

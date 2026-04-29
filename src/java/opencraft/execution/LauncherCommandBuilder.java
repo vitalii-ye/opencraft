@@ -14,21 +14,27 @@ public class LauncherCommandBuilder {
     private final Path nativePath;
 
     public LauncherCommandBuilder(String mainClass) {
-        this.mainClass = mainClass;
-        this.javaPath = System.getProperty("java.home") + File.separator + "bin" + File.separator + "java";
-        this.jvmArgs = new ArrayList<>();
-        this.gameArgs = new ArrayList<>();
-        this.classpath = new ArrayList<>();
-        this.nativePath = null;
+        this(mainClass, null, null);
     }
     
     public LauncherCommandBuilder(String mainClass, Path nativePath) {
+        this(mainClass, nativePath, null);
+    }
+
+    public LauncherCommandBuilder(String mainClass, Path nativePath, String javaPath) {
         this.mainClass = mainClass;
-        this.javaPath = System.getProperty("java.home") + File.separator + "bin" + File.separator + "java";
+        this.javaPath = resolveJavaPath(javaPath);
         this.jvmArgs = new ArrayList<>();
         this.gameArgs = new ArrayList<>();
         this.classpath = new ArrayList<>();
         this.nativePath = nativePath;
+    }
+
+    private static String resolveJavaPath(String javaPath) {
+        if (javaPath != null && !javaPath.isBlank()) {
+            return javaPath;
+        }
+        return System.getProperty("java.home") + File.separator + "bin" + File.separator + "java";
     }
 
     public LauncherCommandBuilder addJvmArg(String arg) {

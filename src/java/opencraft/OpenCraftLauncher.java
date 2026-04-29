@@ -13,6 +13,7 @@ import opencraft.network.VersionCacheManager;
 import opencraft.ui.RoundedButton;
 import opencraft.ui.VersionComboBoxRenderer;
 import opencraft.utils.ConfigurationManager;
+import opencraft.utils.JavaRuntimeResolver;
 import opencraft.utils.MinecraftPathResolver;
 
 import javax.swing.*;
@@ -706,6 +707,31 @@ public class OpenCraftLauncher extends JFrame {
       com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
       com.fasterxml.jackson.databind.JsonNode versionManifest = mapper.readTree(versionJson);
       String assetIndex = versionManifest.path("assetIndex").path("id").asText();
+      int requiredJavaMajor = resolveRequiredJavaMajor(minecraftDir, versionManifest);
+
+      if (requiredJavaMajor > 25) {
+        SwingUtilities.invokeLater(() -> {
+          JOptionPane.showMessageDialog(OpenCraftLauncher.this,
+              "This Minecraft version requires Java " + requiredJavaMajor + ".\n" +
+              "OpenCraft is configured to use Java 25.\n" +
+              "Please choose an older version or update the launcher configuration.",
+              "Java Version Required",
+              JOptionPane.ERROR_MESSAGE);
+        });
+        return;
+      }
+
+      String javaPath = JavaRuntimeResolver.resolveJava25Executable(configManager);
+      if (javaPath == null) {
+        SwingUtilities.invokeLater(() -> {
+          JOptionPane.showMessageDialog(OpenCraftLauncher.this,
+              "Java 25 was not found.\n" +
+              "Install JDK 25 or set java25Path in launcher_options.txt.",
+              "Java 25 Not Found",
+              JOptionPane.ERROR_MESSAGE);
+        });
+        return;
+      }
 
       // Build the command
       String osName = System.getProperty("os.name").toLowerCase();
@@ -716,7 +742,10 @@ public class OpenCraftLauncher extends JFrame {
       String nativesPath = minecraftDir.resolve("libraries/natives").toString();
       String assetsPath = minecraftDir.resolve("assets").toString();
       
-      LauncherCommandBuilder builder = new LauncherCommandBuilder("net.minecraft.client.main.Main", Paths.get(nativesPath));
+        LauncherCommandBuilder builder = new LauncherCommandBuilder(
+          "net.minecraft.client.main.Main",
+          Paths.get(nativesPath),
+          javaPath);
       
       if (isMac) {
           builder.addJvmArg("-XstartOnFirstThread");
@@ -869,6 +898,30 @@ public class OpenCraftLauncher extends JFrame {
         downloadButton.setEnabled(true);
       });
     }
+  }
+
+  private int resolveRequiredJavaMajor(Path minecraftDir, com.fasterxml.jackson.databind.JsonNode versionManifest)
+      throws IOException {
+    com.fasterxml.jackson.databind.JsonNode targetManifest = versionManifest;
+
+    if (versionManifest.has("inheritsFrom")) {
+      String baseVersion = versionManifest.get("inheritsFrom").asText();
+      Path baseVersionJson = minecraftDir.resolve("versions/" + baseVersion + "/" + baseVersion + ".json");
+      if (Files.exists(baseVersionJson)) {
+        com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        targetManifest = mapper.readTree(baseVersionJson.toFile());
+      }
+    }
+
+    return extractJavaMajor(targetManifest);
+  }
+
+  private int extractJavaMajor(com.fasterxml.jackson.databind.JsonNode manifest) {
+    com.fasterxml.jackson.databind.JsonNode javaVersion = manifest.path("javaVersion");
+    if (javaVersion.has("majorVersion")) {
+      return javaVersion.get("majorVersion").asInt();
+    }
+    return 8;
   }
 
   /**
