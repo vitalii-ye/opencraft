@@ -17,6 +17,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
+import opencraft.utils.ConfigurationManager;
+import opencraft.utils.JavaRuntimeResolver;
 
 public class FabricLauncher {
 
@@ -166,8 +168,20 @@ public class FabricLauncher {
     // Get OS name once for reuse
     String osName = System.getProperty("os.name").toLowerCase();
 
+    int requiredJavaMajor = resolveRequiredJavaMajor(root, baseDir);
+    if (requiredJavaMajor > 25) {
+      throw new IOException("This Minecraft version requires Java " + requiredJavaMajor
+          + ". OpenCraft is configured to use Java 25.");
+    }
+
+    ConfigurationManager configManager = new ConfigurationManager();
+    String javaPath = JavaRuntimeResolver.resolveJava25Executable(configManager);
+    if (javaPath == null) {
+      throw new IOException("Java 25 was not found. Install JDK 25 or set java25Path in launcher_options.txt.");
+    }
+
     // Build command using LauncherCommandBuilder
-    LauncherCommandBuilder builder = new LauncherCommandBuilder(mainClass, nativesDir);
+    LauncherCommandBuilder builder = new LauncherCommandBuilder(mainClass, nativesDir, javaPath);
     
     // Add classpath entries
     builder.addClasspathEntries(classpath);
@@ -178,7 +192,7 @@ public class FabricLauncher {
     }
     
     // JVM arguments
-    builder.addJvmArg("-Xmx2G");
+    builder.addJvmArg("-Xmx1G");
     builder.addJvmArg("-XX:+UnlockExperimentalVMOptions");
     builder.addJvmArg("-XX:+UseG1GC");
 
@@ -233,8 +247,9 @@ public class FabricLauncher {
     } else {
       pb.inheritIO();
     }
-    
-    
+
+    pb.start();
+
     // Don't wait for process - let it run independently
     // This prevents the launcher from freezing and allows proper game exit
     System.out.println("Minecraft " + versionId + " started successfully");
@@ -408,6 +423,28 @@ public class FabricLauncher {
         }
       }
     }
+  }
+
+  private static int resolveRequiredJavaMajor(JsonNode versionManifest, Path baseDir) throws IOException {
+    JsonNode targetManifest = versionManifest;
+
+    if (versionManifest.has("inheritsFrom")) {
+      String baseVersion = versionManifest.get("inheritsFrom").asText();
+      Path baseVersionJson = baseDir.resolve("versions/" + baseVersion + "/" + baseVersion + ".json");
+      if (Files.exists(baseVersionJson)) {
+        targetManifest = mapper.readTree(baseVersionJson.toFile());
+      }
+    }
+
+    return extractJavaMajor(targetManifest);
+  }
+
+  private static int extractJavaMajor(JsonNode manifest) {
+    JsonNode javaVersion = manifest.path("javaVersion");
+    if (javaVersion.has("majorVersion")) {
+      return javaVersion.get("majorVersion").asInt();
+    }
+    return 8;
   }
 
 
