@@ -1,17 +1,19 @@
 package opencraft.utils;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Properties;
 
 public class ConfigurationManager {
+    private static final Logger LOGGER = LoggerFactory.getLogger(ConfigurationManager.class);
     private static final String CONFIG_FILE = "launcher_options.txt";
     private static final String KEY_USERNAME = "username";
     private static final String KEY_LAST_VERSION = "lastVersion";
-    private static final String KEY_JAVA_21_PATH = "java21Path";
     private static final String KEY_JAVA_25_PATH = "java25Path";
-    
     private final Properties properties;
     private final Path configPath;
 
@@ -26,7 +28,7 @@ public class ConfigurationManager {
             try (var reader = Files.newBufferedReader(configPath)) {
                 properties.load(reader);
             } catch (IOException e) {
-                System.err.println("Failed to load configuration: " + e.getMessage());
+                LOGGER.warn("Failed to load configuration", e);
             }
         }
     }
@@ -35,7 +37,7 @@ public class ConfigurationManager {
         try (var writer = Files.newBufferedWriter(configPath)) {
             properties.store(writer, "OpenCraft Launcher Options");
         } catch (IOException e) {
-            System.err.println("Failed to save configuration: " + e.getMessage());
+            LOGGER.warn("Failed to save configuration", e);
         }
     }
 
@@ -55,27 +57,5 @@ public class ConfigurationManager {
         properties.setProperty(KEY_LAST_VERSION, version);
     }
 
-    public String getJava21Path() {
-        return properties.getProperty(KEY_JAVA_21_PATH);
-    }
 
-    public void setJava21Path(String javaPath) {
-        if (javaPath == null) {
-            properties.remove(KEY_JAVA_21_PATH);
-        } else {
-            properties.setProperty(KEY_JAVA_21_PATH, javaPath);
-        }
-    }
-
-    public String getJava25Path() {
-        return properties.getProperty(KEY_JAVA_25_PATH);
-    }
-
-    public void setJava25Path(String javaPath) {
-        if (javaPath == null) {
-            properties.remove(KEY_JAVA_25_PATH);
-        } else {
-            properties.setProperty(KEY_JAVA_25_PATH, javaPath);
-        }
-    }
 }

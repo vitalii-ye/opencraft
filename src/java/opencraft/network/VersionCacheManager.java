@@ -5,6 +5,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import opencraft.utils.MinecraftPathResolver;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -21,6 +23,7 @@ import java.util.concurrent.TimeUnit;
  * - After TTL, use ETag validation to check if data has changed
  */
 public class VersionCacheManager {
+    private static final Logger LOGGER = LoggerFactory.getLogger(VersionCacheManager.class);
     private static final String CACHE_FILE = "version_cache.json";
     private static final String METADATA_FILE = "version_cache_metadata.json";
     private static final long CACHE_TTL_HOURS = 6;
@@ -43,6 +46,9 @@ public class VersionCacheManager {
         private long timestamp;
         private String etag;
 
+        public CacheMetadata() {
+        }
+
         public CacheMetadata(long timestamp, String etag) {
             this.timestamp = timestamp;
             this.etag = etag;
@@ -52,8 +58,16 @@ public class VersionCacheManager {
             return timestamp;
         }
 
+        public void setTimestamp(long timestamp) {
+            this.timestamp = timestamp;
+        }
+
         public String getEtag() {
             return etag;
+        }
+
+        public void setEtag(String etag) {
+            this.etag = etag;
         }
     }
 
@@ -84,7 +98,7 @@ public class VersionCacheManager {
             return readVersionsFromCache();
 
         } catch (IOException e) {
-            System.err.println("Error reading cache: " + e.getMessage());
+            LOGGER.warn("Error reading cache", e);
             return null;
         }
     }
@@ -134,10 +148,10 @@ public class VersionCacheManager {
             CacheMetadata metadata = new CacheMetadata(Instant.now().toEpochMilli(), etag);
             mapper.writerWithDefaultPrettyPrinter().writeValue(metadataFilePath.toFile(), metadata);
 
-            System.out.println("Cache saved successfully with " + versions.size() + " versions");
+            LOGGER.info("Cache saved successfully with {} versions", versions.size());
 
         } catch (IOException e) {
-            System.err.println("Error saving cache: " + e.getMessage());
+            LOGGER.warn("Error saving cache", e);
         }
     }
 
@@ -154,7 +168,7 @@ public class VersionCacheManager {
             return metadata.getEtag();
 
         } catch (IOException e) {
-            System.err.println("Error reading ETag: " + e.getMessage());
+            LOGGER.warn("Error reading ETag", e);
             return null;
         }
     }
@@ -187,9 +201,9 @@ public class VersionCacheManager {
         try {
             Files.deleteIfExists(cacheFilePath);
             Files.deleteIfExists(metadataFilePath);
-            System.out.println("Cache cleared");
+            LOGGER.info("Cache cleared");
         } catch (IOException e) {
-            System.err.println("Error clearing cache: " + e.getMessage());
+            LOGGER.warn("Error clearing cache", e);
         }
     }
 }

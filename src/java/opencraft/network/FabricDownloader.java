@@ -3,6 +3,8 @@ package opencraft.network;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import opencraft.utils.MinecraftPathResolver;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -19,6 +21,8 @@ import java.util.function.Consumer;
  * Downloads Fabric mod loader files including profile JSON and libraries.
  */
 public class FabricDownloader {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(FabricDownloader.class);
 
     private static final HttpClient client = HttpClient.newHttpClient();
     private static final ObjectMapper mapper = new ObjectMapper();
@@ -40,21 +44,21 @@ public class FabricDownloader {
         
         Path baseDir = MinecraftPathResolver.getMinecraftDirectory();
         String fabricVersionId = "fabric-loader-" + loaderVersion + "-" + gameVersion;
-        
+
         log(logger, "Downloading Fabric " + loaderVersion + " for Minecraft " + gameVersion + "...");
 
         // Step 1: Fetch and save the Fabric profile JSON
         log(logger, "Fetching Fabric profile...");
         JsonNode profileJson = FabricVersionManager.fetchProfileJson(gameVersion, loaderVersion);
-        
+
         Path versionDir = baseDir.resolve("versions").resolve(fabricVersionId);
         Files.createDirectories(versionDir);
-        
+
         Path profilePath = versionDir.resolve(fabricVersionId + ".json");
         mapper.writerWithDefaultPrettyPrinter().writeValue(profilePath.toFile(), profileJson);
         log(logger, "Saved Fabric profile: " + profilePath);
 
-        // Step 2: Download Fabric libraries
+        // Step 2: Collect Fabric libraries to download
         JsonNode libraries = profileJson.path("libraries");
         int totalLibs = libraries.size();
         int downloaded = 0;
@@ -96,7 +100,6 @@ public class FabricDownloader {
             // Build download URL
             String downloadUrl;
             if (!url.isEmpty()) {
-                // Use the URL from the library definition
                 downloadUrl = url;
                 if (!downloadUrl.endsWith("/")) {
                     downloadUrl += "/";
@@ -112,7 +115,6 @@ public class FabricDownloader {
             try {
                 downloadFile(downloadUrl, libPath, logger);
                 downloaded++;
-                
                 if (downloaded % 5 == 0 || downloaded == totalLibs) {
                     log(logger, "Downloaded " + downloaded + "/" + totalLibs + " libraries...");
                 }
@@ -135,7 +137,6 @@ public class FabricDownloader {
      */
     public static void downloadFabric(String gameVersion, Consumer<String> logger)
             throws IOException, InterruptedException {
-        
         FabricVersionManager.FabricLoaderVersion loader = FabricVersionManager.getLatestStableLoader();
         if (loader == null) {
             throw new IOException("No Fabric loader versions available");
@@ -227,7 +228,7 @@ public class FabricDownloader {
         if (logger != null) {
             logger.accept(message);
         } else {
-            System.out.println(message);
+            LOGGER.info(message);
         }
     }
 }

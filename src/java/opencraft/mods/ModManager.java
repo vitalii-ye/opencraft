@@ -5,6 +5,8 @@ import opencraft.network.ModrinthApiClient.ModrinthFile;
 import opencraft.network.ModrinthApiClient.ModrinthProject;
 import opencraft.network.ModrinthApiClient.ModrinthVersion;
 import opencraft.utils.MinecraftPathResolver;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.nio.file.*;
@@ -18,6 +20,8 @@ import java.util.stream.Stream;
  * Mods are stored per-version in the mods/{gameVersion}/ directory.
  */
 public class ModManager {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(ModManager.class);
 
     /**
      * Gets all installed mods for a specific game version.
@@ -194,7 +198,7 @@ public class ModManager {
                      try {
                          Files.delete(file);
                      } catch (IOException e) {
-                         System.err.println("Failed to delete " + file + ": " + e.getMessage());
+                         LOGGER.warn("Failed to delete {}", file, e);
                      }
                  });
         }
@@ -209,7 +213,7 @@ public class ModManager {
                              Files.copy(file, dest, StandardCopyOption.REPLACE_EXISTING);
                              log(logger, "Synced: " + file.getFileName());
                          } catch (IOException e) {
-                             System.err.println("Failed to copy " + file + ": " + e.getMessage());
+                             LOGGER.warn("Failed to copy {}", file, e);
                          }
                      });
             }
@@ -263,7 +267,7 @@ public class ModManager {
         if (logger != null) {
             logger.accept(message);
         } else {
-            System.out.println(message);
+            LOGGER.info(message);
         }
     }
 }

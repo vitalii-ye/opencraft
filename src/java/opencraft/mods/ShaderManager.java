@@ -5,6 +5,8 @@ import opencraft.network.ModrinthApiClient.ModrinthFile;
 import opencraft.network.ModrinthApiClient.ModrinthProject;
 import opencraft.network.ModrinthApiClient.ModrinthVersion;
 import opencraft.utils.MinecraftPathResolver;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.nio.file.*;
@@ -18,6 +20,8 @@ import java.util.stream.Stream;
  * Shaders require Iris mod which will be auto-installed when needed.
  */
 public class ShaderManager {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(ShaderManager.class);
 
     private static final String IRIS_PROJECT_SLUG = "iris";
     private static final String SODIUM_PROJECT_SLUG = "sodium"; // Iris dependency
@@ -214,7 +218,7 @@ public class ShaderManager {
         if (logger != null) {
             logger.accept(message);
         } else {
-            System.out.println(message);
+            LOGGER.info(message);
         }
     }
 }

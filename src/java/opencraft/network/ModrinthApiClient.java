@@ -2,6 +2,8 @@ package opencraft.network;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -23,6 +25,7 @@ import java.util.function.Consumer;
  * API Documentation: https://docs.modrinth.com/api/
  */
 public class ModrinthApiClient {
+    private static final Logger LOGGER = LoggerFactory.getLogger(ModrinthApiClient.class);
 
     private static final String API_BASE_URL = "https://api.modrinth.com/v2";
     private static final String USER_AGENT = "OpenCraft-Launcher/1.0 (github.com/opencraft)";
@@ -212,7 +215,7 @@ public class ModrinthApiClient {
         urlBuilder.append("limit=").append(limit);
 
         String url = urlBuilder.toString();
-        System.out.println("Modrinth search URL: " + url);
+        LOGGER.debug("Modrinth search URL: {}", url);
 
         HttpRequest request = HttpRequest.newBuilder(URI.create(url))
                 .header("User-Agent", USER_AGENT)

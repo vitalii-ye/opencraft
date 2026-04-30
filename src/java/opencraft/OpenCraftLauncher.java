@@ -16,6 +16,9 @@ import opencraft.utils.ConfigurationManager;
 import opencraft.utils.JavaRuntimeResolver;
 import opencraft.utils.MinecraftPathResolver;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.ActionEvent;
@@ -30,12 +33,14 @@ import java.util.List;
 
 public class OpenCraftLauncher extends JFrame {
   private static final long serialVersionUID = 1L;
+  private static final Logger LOGGER = LoggerFactory.getLogger(OpenCraftLauncher.class);
   private JTextField usernameField;
   private final JComboBox<MinecraftVersion> versionComboBox;
   private JButton playButton;
   private JButton downloadButton;
   private JButton screenshotsButton;
   private JButton modsButton;
+  private JProgressBar progressBar;
   
   private final transient ConfigurationManager configManager;
   private final transient ProcessManager processManager;
@@ -44,6 +49,7 @@ public class OpenCraftLauncher extends JFrame {
   
   // Cache for Fabric loader version
   private transient String latestFabricLoaderVersion = null;
+  private transient java.util.Set<String> supportedFabricGameVersions = null;
 
 
   /**
@@ -67,7 +73,7 @@ public class OpenCraftLauncher extends JFrame {
             "Error",
             JOptionPane.ERROR_MESSAGE);
       });
-      e.printStackTrace();
+      LOGGER.error("Error opening screenshots directory", e);
     }
   }
 
@@ -97,7 +103,7 @@ public class OpenCraftLauncher extends JFrame {
 
     if (cachedVersions != null && !cachedVersions.isEmpty()) {
       // Cache is valid (within TTL), use it immediately
-      System.out.println("Loading versions from cache (" + cachedVersions.size() + " versions)");
+      // LOGGER.info("Loading versions from cache ({} versions)", cachedVersions.size());
       populateVersionComboBox(cachedVersions);
 
       // Don't fetch in background if cache is fresh
@@ -115,11 +121,11 @@ public class OpenCraftLauncher extends JFrame {
         }
 
         if (oldCachedVersions != null && !oldCachedVersions.isEmpty()) {
-          System.out.println("Loading expired cache while validating (" + oldCachedVersions.size() + " versions)");
+          // LOGGER.info("Loading expired cache while validating ({} versions)", oldCachedVersions.size());
           populateVersionComboBox(oldCachedVersions);
         }
       } catch (Exception e) {
-        System.err.println("Error loading expired cache: " + e.getMessage());
+        LOGGER.warn("Error loading expired cache", e);
       }
     }
 
@@ -153,7 +159,7 @@ public class OpenCraftLauncher extends JFrame {
 
       return versions;
     } catch (Exception e) {
-      System.err.println("Error reading cache directly: " + e.getMessage());
+      LOGGER.warn("Error reading cache directly", e);
       return null;
     }
   }
@@ -175,7 +181,7 @@ public class OpenCraftLauncher extends JFrame {
 
           if (response.isNotModified()) {
             // Data hasn't changed, update cache timestamp and return cached versions
-            System.out.println("Versions not modified (304), using cache");
+            LOGGER.info("Versions not modified (304), using cache");
             List<MinecraftVersionManager.MinecraftVersion> cached = readCacheDirectly();
             if (cached != null) {
               // Update cache timestamp
@@ -184,30 +190,21 @@ public class OpenCraftLauncher extends JFrame {
             return cached;
           }
 
-          // Filter release versions only
           List<MinecraftVersionManager.MinecraftVersion> allVersions = response.getVersions();
-          List<MinecraftVersionManager.MinecraftVersion> releaseVersions = new java.util.ArrayList<>();
-
-          for (MinecraftVersionManager.MinecraftVersion version : allVersions) {
-            if (version.isRelease()) {
-              releaseVersions.add(version);
-            }
-          }
 
           // Save to cache
-          versionCacheManager.saveToCache(releaseVersions, response.getEtag());
+          versionCacheManager.saveToCache(allVersions, response.getEtag());
 
-          System.out.println("Fetched " + releaseVersions.size() + " release versions from server");
-          return releaseVersions;
+          LOGGER.info("Fetched {} versions from server", allVersions.size());
+          return allVersions;
 
         } catch (IOException | InterruptedException e) {
-          System.err.println("Error fetching versions: " + e.getMessage());
-          e.printStackTrace();
+          LOGGER.error("Error fetching versions", e);
 
           // Try to use cache as fallback
           List<MinecraftVersionManager.MinecraftVersion> cached = readCacheDirectly();
           if (cached != null && !cached.isEmpty()) {
-            System.out.println("Using cached versions as fallback");
+            LOGGER.info("Using cached versions as fallback");
             return cached;
           }
 
@@ -221,10 +218,10 @@ public class OpenCraftLauncher extends JFrame {
           List<MinecraftVersionManager.MinecraftVersion> versions = get();
           if (versions != null && !versions.isEmpty()) {
             populateVersionComboBox(versions);
-            System.out.println("Version list updated in UI");
+            // LOGGER.info("Version list updated in UI");
           }
         } catch (Exception e) {
-          System.err.println("Failed to update versions: " + e.getMessage());
+          LOGGER.error("Failed to update versions", e);
 
           // Show error message to user
           SwingUtilities.invokeLater(() -> {
@@ -260,7 +257,23 @@ public class OpenCraftLauncher extends JFrame {
             latestFabricLoaderVersion = loader.getVersion();
           }
         } catch (Exception e) {
-          System.err.println("Failed to fetch Fabric loader version: " + e.getMessage());
+          LOGGER.warn("Failed to fetch Fabric loader version", e);
+        }
+      }
+
+      // Fetch Fabric-supported game versions if not cached
+      if (supportedFabricGameVersions == null) {
+        try {
+          java.util.List<FabricVersionManager.FabricGameVersion> supportedVersions =
+              FabricVersionManager.fetchSupportedGameVersions();
+          java.util.Set<String> supportedSet = new java.util.HashSet<>();
+          for (FabricVersionManager.FabricGameVersion v : supportedVersions) {
+            supportedSet.add(v.getVersion());
+          }
+          supportedFabricGameVersions = supportedSet;
+        } catch (Exception e) {
+          LOGGER.warn("Failed to fetch Fabric supported game versions", e);
+          supportedFabricGameVersions = null;
         }
       }
 
@@ -269,8 +282,10 @@ public class OpenCraftLauncher extends JFrame {
         // Add vanilla version
         versionComboBox.addItem(version);
         
-        // Add Fabric version if loader is available
-        if (latestFabricLoaderVersion != null) {
+        // Add Fabric version if loader is available and game version is supported
+        boolean fabricSupported = supportedFabricGameVersions == null
+            || supportedFabricGameVersions.contains(version.getBaseGameVersion());
+        if (latestFabricLoaderVersion != null && fabricSupported) {
           MinecraftVersion fabricVersion = version.toFabricVersion(latestFabricLoaderVersion);
           versionComboBox.addItem(fabricVersion);
         }
@@ -282,7 +297,6 @@ public class OpenCraftLauncher extends JFrame {
       // First time loading - use lastUsedVersion from config
       if (lastUsedVersion != null && currentSelectionId == null) {
         targetVersionId = lastUsedVersion;
-        System.out.println("Restoring last used version: " + targetVersionId);
       }
       // Re-populating (e.g., after background refresh) - preserve current selection
       else if (currentSelectionId != null) {
@@ -295,18 +309,15 @@ public class OpenCraftLauncher extends JFrame {
           MinecraftVersion item = versionComboBox.getItemAt(i);
           if (item.getId().equals(targetVersionId)) {
             versionComboBox.setSelectedIndex(i);
-            System.out.println("Successfully set version to: " + targetVersionId);
             return; // Selection successful
           }
         }
-        System.out.println("Version " + targetVersionId + " not found in available versions");
+        LOGGER.info("Version {} not found in available versions", targetVersionId);
       }
 
       // If no selection or selection not found, select first item
       if (versionComboBox.getSelectedIndex() == -1 && versionComboBox.getItemCount() > 0) {
         versionComboBox.setSelectedIndex(0);
-        System.out.println("No matching version found, using first available: " + 
-            versionComboBox.getItemAt(0).getDisplayName());
       }
     });
   }
@@ -476,7 +487,11 @@ public class OpenCraftLauncher extends JFrame {
   private class PlayButtonListener implements ActionListener {
     @Override
     public void actionPerformed(ActionEvent e) {
-      String username = usernameField.getText().trim();
+        String username = usernameField.getText().trim();
+        // Disable play button to prevent multiple instances
+        playButton.setEnabled(false);
+        playButton.setText("Starting...");
+        downloadButton.setEnabled(false);
       if (username.isEmpty()) {
         username = "OpenCitizen";
       }
@@ -491,17 +506,16 @@ public class OpenCraftLauncher extends JFrame {
       }
 
       // Save username and version to options file if they have changed
-      configManager.setUsername(username);
-      configManager.setLastUsedVersion(selectedVersion.getId());
-      configManager.save();
+        if (configManager.getUsername().equals(username) || !configManager.getLastUsedVersion().equals(selectedVersion.getId())) {
+            configManager.setUsername(username);
+            configManager.setLastUsedVersion(selectedVersion.getId());
+            configManager.save();
+        }
 
       final String finalUsername = username;
       final MinecraftVersion finalVersion = selectedVersion;
 
-      // Disable play button to prevent multiple instances
-      playButton.setEnabled(false);
-      playButton.setText("Starting...");
-      downloadButton.setEnabled(false);
+
 
       // Run minecraft launcher in a separate thread
       SwingWorker<Void, String> worker = new SwingWorker<Void, String>() {
@@ -510,7 +524,7 @@ public class OpenCraftLauncher extends JFrame {
           if (finalVersion.isFabric()) {
             launchFabricMinecraft(finalUsername, finalVersion);
           } else {
-            launchMinecraft(finalUsername, finalVersion.getId());
+            launchMinecraft(finalUsername, finalVersion);
           }
           return null;
         }
@@ -523,6 +537,7 @@ public class OpenCraftLauncher extends JFrame {
             playButton.setText("Play");
             downloadButton.setEnabled(true);
           } else {
+              playButton.setEnabled(false);
             // Start a background thread to monitor the process
             monitorMinecraftProcess();
           }
@@ -551,6 +566,7 @@ public class OpenCraftLauncher extends JFrame {
 
       final MinecraftVersion finalVersion = selectedVersion;
 
+      playButton.setEnabled(false);
       downloadButton.setEnabled(false);
       downloadButton.setText("Downloading...");
       
@@ -564,8 +580,8 @@ public class OpenCraftLauncher extends JFrame {
             if (finalVersion.isFabric()) {
               // Download Fabric version
               publish("Downloading Fabric " + finalVersion.getBaseGameVersion() + "...");
-              
-              // First, ensure vanilla version is downloaded
+
+              // First, ensure vanilla version is fully downloaded (including assets)
               publish("Checking vanilla " + finalVersion.getBaseGameVersion() + "...");
               java.nio.file.Path vanillaLibs = baseDir.resolve("libraries_" + finalVersion.getBaseGameVersion() + ".txt");
               
@@ -574,7 +590,7 @@ public class OpenCraftLauncher extends JFrame {
                 publish("Downloading vanilla " + finalVersion.getBaseGameVersion() + "...");
                 java.util.List<MinecraftVersionManager.MinecraftVersion> versions = 
                     MinecraftVersionManager.fetchAvailableVersions();
-                
+
                 MinecraftVersionManager.MinecraftVersion vanillaVersion = null;
                 for (MinecraftVersionManager.MinecraftVersion v : versions) {
                   if (v.getId().equals(finalVersion.getBaseGameVersion())) {
@@ -582,12 +598,12 @@ public class OpenCraftLauncher extends JFrame {
                     break;
                   }
                 }
-                
+
                 if (vanillaVersion != null) {
                   MinecraftDownloader.downloadMinecraft(vanillaVersion, baseDir, this::publish);
                 }
               }
-              
+
               // Now download Fabric
               publish("Downloading Fabric loader...");
               FabricDownloader.downloadFabric(
@@ -625,7 +641,7 @@ public class OpenCraftLauncher extends JFrame {
 
           } catch (Exception ex) {
             publish("Error during download: " + ex.getMessage());
-            ex.printStackTrace();
+            LOGGER.error("Error during download", ex);
           }
           return null;
         }
@@ -634,7 +650,7 @@ public class OpenCraftLauncher extends JFrame {
         protected void process(java.util.List<String> chunks) {
           for (String message : chunks) {
             downloadButton.setText(message.length() > 20 ? message.substring(0, 17) + "..." : message);
-            System.out.println("Download: " + message);
+            LOGGER.info("Download: {}", message);
           }
         }
 
@@ -642,6 +658,7 @@ public class OpenCraftLauncher extends JFrame {
         protected void done() {
           downloadButton.setEnabled(true);
           downloadButton.setText("Download");
+          playButton.setEnabled(true);
           List<MinecraftVersionManager.MinecraftVersion> currentVersions = versionCacheManager.getCachedVersions();
           if (currentVersions != null) {
             populateVersionComboBox(currentVersions);
@@ -656,15 +673,14 @@ public class OpenCraftLauncher extends JFrame {
   private class ScreenshotButtonListener implements ActionListener {
     @Override
     public void actionPerformed(ActionEvent e) {
-      System.out.println("Screenshot button clicked!");
       openScreenshotsDirectory();
     }
   }
 
-  private void launchMinecraft(String username, String versionId) {
+  private void launchMinecraft(String username, MinecraftVersion version) {
     try {
       Path minecraftDir = MinecraftPathResolver.getMinecraftDirectory();
-
+      String versionId = version.getId();
       // Check if required files exist
       File librariesFile = minecraftDir.resolve("libraries_" + versionId + ".txt").toFile();
       File minecraftJar = minecraftDir.resolve("versions/" + versionId + "/" + versionId + ".jar").toFile();
@@ -693,7 +709,7 @@ public class OpenCraftLauncher extends JFrame {
       if (!versionJson.exists()) {
         SwingUtilities.invokeLater(() -> {
           JOptionPane.showMessageDialog(OpenCraftLauncher.this,
-              "Version manifest not found for version " + versionId + "!\nPlease download this version first.",
+              "Minecraft version " + versionId + " is incomplete.\nPlease download this version first.",
               "Files Missing",
               JOptionPane.ERROR_MESSAGE);
         });
@@ -757,6 +773,7 @@ public class OpenCraftLauncher extends JFrame {
       }
       
       builder.addJvmArg("-Dfile.encoding=UTF-8");
+      builder.addJvmArg("--enable-native-access=ALL-UNNAMED");
       
       // Add classpath
       builder.addClasspathEntry(librariesPath);
@@ -774,7 +791,7 @@ public class OpenCraftLauncher extends JFrame {
       builder.addGameArg("--userType");
       builder.addGameArg("legacy");
       builder.addGameArg("--versionType");
-      builder.addGameArg("release");
+      builder.addGameArg(version.getType());
       builder.addGameArg("--gameDir");
       builder.addGameArg(minecraftDirStr);
       builder.addGameArg("--assetsDir");
@@ -787,19 +804,18 @@ public class OpenCraftLauncher extends JFrame {
       List<String> command = builder.build();
 
       // Start the process with Minecraft directory as working directory
-      processManager.startProcess(command, line -> System.out.println("MC: " + line), minecraftDir.toFile());
+      processManager.startProcess(command, line -> LOGGER.info("MC: {}", line), minecraftDir.toFile());
 
       // Don't wait for process - let it run independently
       // This prevents the launcher from freezing and allows proper game exit
       SwingUtilities.invokeLater(() -> {
-        System.out.println("DEBUG: Minecraft process started successfully");
+        LOGGER.debug("Minecraft process started successfully");
         playButton.setText("Running");
       });
 
     } catch (IOException e) {
       SwingUtilities.invokeLater(() -> {
-        System.out.println("DEBUG: Error starting Minecraft: " + e.getMessage());
-        e.printStackTrace();
+        LOGGER.error("Error starting Minecraft", e);
         playButton.setEnabled(true);
         playButton.setText("Play");
         downloadButton.setEnabled(true);
@@ -834,7 +850,7 @@ public class OpenCraftLauncher extends JFrame {
       if (!baseLibraries.exists()) {
         SwingUtilities.invokeLater(() -> {
           JOptionPane.showMessageDialog(OpenCraftLauncher.this,
-              "Vanilla version " + baseGameVersion + " not found!\nPlease download this version first.",
+              "Vanilla version " + baseGameVersion + " is incomplete.\nPlease download this version first.",
               "Files Missing",
               JOptionPane.ERROR_MESSAGE);
         });
@@ -844,10 +860,10 @@ public class OpenCraftLauncher extends JFrame {
       // Sync version-specific mods to the game mods folder
       try {
         Path gameModsDir = minecraftDir.resolve("mods");
-        System.out.println("Syncing mods for version " + baseGameVersion + " to: " + gameModsDir);
-        ModManager.syncModsToDirectory(baseGameVersion, gameModsDir, msg -> System.out.println("Mod sync: " + msg));
+        LOGGER.info("Syncing mods for version {} to: {}", baseGameVersion, gameModsDir);
+        ModManager.syncModsToDirectory(baseGameVersion, gameModsDir, msg -> LOGGER.info("Mod sync: {}", msg));
       } catch (IOException e) {
-        System.out.println("Warning: Failed to sync mods: " + e.getMessage());
+        LOGGER.warn("Failed to sync mods", e);
         // Non-fatal, continue with launch
       }
 
@@ -865,30 +881,29 @@ public class OpenCraftLauncher extends JFrame {
                    Path dest = gameShaderpacksDir.resolve(sourceShaderpacksDir.relativize(source));
                    Files.createDirectories(dest.getParent());
                    Files.copy(source, dest, StandardCopyOption.REPLACE_EXISTING);
-                   System.out.println("Synced shader: " + source.getFileName());
+                   LOGGER.info("Synced shader: {}", source.getFileName());
                  } catch (IOException e) {
-                   System.err.println("Failed to copy shader " + source + ": " + e.getMessage());
+                   LOGGER.warn("Failed to copy shader {}", source, e);
                  }
                });
         }
       } catch (IOException e) {
-        System.out.println("Warning: Failed to sync shaderpacks: " + e.getMessage());
+        LOGGER.warn("Failed to sync shaderpacks", e);
         // Non-fatal, continue with launch
       }
 
       // Use FabricLauncher to launch
-      System.out.println("Launching Fabric version: " + fabricVersionId);
+      // LOGGER.info("Launching Fabric version: {}", fabricVersionId);
       FabricLauncher.launchMinecraft(fabricVersionId, username, minecraftDir);
 
       SwingUtilities.invokeLater(() -> {
-        System.out.println("DEBUG: Fabric Minecraft process started successfully");
+        // LOGGER.debug("Fabric Minecraft process started successfully");
         playButton.setText("Running");
       });
 
     } catch (Exception e) {
       SwingUtilities.invokeLater(() -> {
-        System.out.println("DEBUG: Error starting Fabric Minecraft: " + e.getMessage());
-        e.printStackTrace();
+        LOGGER.error("Error starting Fabric Minecraft", e);
         JOptionPane.showMessageDialog(OpenCraftLauncher.this,
             "Error launching Fabric: " + e.getMessage(),
             "Launch Error",
@@ -932,9 +947,9 @@ public class OpenCraftLauncher extends JFrame {
     Thread monitorThread = new Thread(() -> {
       try {
         processManager.waitFor();
-        System.out.println("DEBUG: Minecraft process exited");
+        LOGGER.info("Minecraft process exited");
       } catch (InterruptedException e) {
-        System.out.println("DEBUG: Minecraft monitoring interrupted");
+        LOGGER.warn("Minecraft monitoring interrupted", e);
         Thread.currentThread().interrupt();
       } finally {
         SwingUtilities.invokeLater(() -> {
@@ -957,7 +972,7 @@ public class OpenCraftLauncher extends JFrame {
       // Use CrossPlatformLookAndFeel (Metal) to ensure custom colors are respected on all platforms (especially macOS)
       UIManager.setLookAndFeel(UIManager.getCrossPlatformLookAndFeelClassName());
     } catch (Exception e) {
-      e.printStackTrace();
+      LOGGER.error("Failed to set look and feel", e);
     }
     SwingUtilities.invokeLater(() -> {
       new OpenCraftLauncher().setVisible(true);

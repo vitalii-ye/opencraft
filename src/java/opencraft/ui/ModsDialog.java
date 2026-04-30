@@ -4,6 +4,8 @@ import opencraft.mods.InstalledMod;
 import opencraft.mods.ModManager;
 import opencraft.network.MinecraftVersionManager.MinecraftVersion;
 import opencraft.network.ModrinthApiClient.ModrinthProject;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -15,6 +17,7 @@ import java.util.List;
  * Allows users to search, install, and remove mods from Modrinth.
  */
 public class ModsDialog extends JDialog {
+  private static final Logger LOGGER = LoggerFactory.getLogger(ModsDialog.class);
   private static final long serialVersionUID = 1L;
   private final String gameVersion;
   private JTextField searchField;
@@ -304,7 +307,7 @@ public class ModsDialog extends JDialog {
           }
         } catch (Exception e) {
           setStatus("Install error: " + e.getMessage());
-          e.printStackTrace();
+          LOGGER.error("Install error", e);
         }
       }
     };
