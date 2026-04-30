@@ -894,7 +894,7 @@ public class OpenCraftLauncher extends JFrame {
 
       // Use FabricLauncher to launch
       // LOGGER.info("Launching Fabric version: {}", fabricVersionId);
-      FabricLauncher.launchMinecraft(fabricVersionId, username, minecraftDir);
+      FabricLauncher.launchMinecraft(fabricVersionId, username, minecraftDir, processManager);
 
       SwingUtilities.invokeLater(() -> {
         // LOGGER.debug("Fabric Minecraft process started successfully");

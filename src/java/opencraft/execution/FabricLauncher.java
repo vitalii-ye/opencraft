@@ -33,7 +33,7 @@ public class FabricLauncher {
    * Launch Minecraft with the specified version (supports both vanilla and
    * Fabric)
    */
-  public static void launchMinecraft(String versionId, String username, Path baseDir) throws Exception {
+  public static void launchMinecraft(String versionId, String username, Path baseDir, ProcessManager processManager) throws Exception {
     Path versionJson = baseDir.resolve("versions/" + versionId + "/" + versionId + ".json");
 
     if (!Files.exists(versionJson)) {
@@ -216,18 +216,23 @@ public class FabricLauncher {
     List<String> command = builder.build();
     
     LOGGER.info("Starting Minecraft {}...", versionId);
-    ProcessBuilder pb = new ProcessBuilder(command);
-    pb.directory(new File(gameDir));
     
-    // On Windows, redirect I/O to prevent process blocking
-    if (osName.contains("win")) {
-      pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
-      pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+    if (processManager != null) {
+      processManager.startProcess(command, line -> LOGGER.info("MC: {}", line), new File(gameDir));
     } else {
-      pb.inheritIO();
-    }
+      ProcessBuilder pb = new ProcessBuilder(command);
+      pb.directory(new File(gameDir));
+      
+      // On Windows, redirect I/O to prevent process blocking
+      if (osName.contains("win")) {
+        pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+        pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+      } else {
+        pb.inheritIO();
+      }
 
-    pb.start();
+      pb.start();
+    }
 
     // Don't wait for process - let it run independently
     // This prevents the launcher from freezing and allows proper game exit
