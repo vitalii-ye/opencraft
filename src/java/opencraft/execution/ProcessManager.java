@@ -1,5 +1,8 @@
 package opencraft.execution;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
@@ -9,6 +12,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 public class ProcessManager {
+    private static final Logger LOGGER = LoggerFactory.getLogger(ProcessManager.class);
     private Process process;
     private final Object lock = new Object();
 
@@ -37,11 +41,11 @@ public class ProcessManager {
                         if (outputConsumer != null) {
                             outputConsumer.accept(line);
                         } else {
-                            System.out.println(line);
+                            LOGGER.info(line);
                         }
                     }
                 } catch (IOException e) {
-                    e.printStackTrace();
+                    LOGGER.warn("Failed to read process output", e);
                 }
             });
             outputThread.setDaemon(true);

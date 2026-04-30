@@ -5,6 +5,8 @@ import opencraft.mods.ModManager;
 import opencraft.mods.ShaderManager;
 import opencraft.network.MinecraftVersionManager.MinecraftVersion;
 import opencraft.network.ModrinthApiClient.ModrinthProject;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -18,6 +20,7 @@ import java.util.List;
  */
 public class UnifiedModsDialog extends JDialog {
   private static final long serialVersionUID = 1L;
+  private static final Logger LOGGER = LoggerFactory.getLogger(UnifiedModsDialog.class);
   private final String gameVersion;
   private static final Color BG_COLOR = new Color(20, 20, 20);
   private static final Color PANEL_COLOR = new Color(30, 30, 30);
@@ -349,7 +352,7 @@ public class UnifiedModsDialog extends JDialog {
             }
           } catch (Exception e) {
             setStatus("Install error: " + e.getMessage());
-            e.printStackTrace();
+            LOGGER.error("Install error", e);
           }
         }
       };
@@ -723,7 +726,7 @@ public class UnifiedModsDialog extends JDialog {
             }
           } catch (Exception e) {
             setStatus("Install error: " + e.getMessage());
-            e.printStackTrace();
+            LOGGER.error("Install error", e);
           }
         }
       };

@@ -2,6 +2,8 @@ package opencraft.execution;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -21,6 +23,8 @@ import opencraft.utils.ConfigurationManager;
 import opencraft.utils.JavaRuntimeResolver;
 
 public class FabricLauncher {
+
+  private static final Logger LOGGER = LoggerFactory.getLogger(FabricLauncher.class);
 
   private static final ObjectMapper mapper = new ObjectMapper();
   private static final HttpClient client = HttpClient.newHttpClient();
@@ -76,7 +80,6 @@ public class FabricLauncher {
       }
 
       // Add Fabric libraries first (they need to be loaded before the main JAR)
-      System.out.println("Adding Fabric libraries to classpath...");
       addFabricLibrariesToClasspath(root, baseDir, classpath);
 
       // Add main JAR from base version
@@ -85,16 +88,10 @@ public class FabricLauncher {
         classpath.add(mainJar.toAbsolutePath().toString());
       }
 
-      // Debug: Print the full classpath
-      System.out.println("Full classpath (" + classpath.size() + " entries):");
       for (int i = 0; i < classpath.size(); i++) {
         String path = classpath.get(i);
         boolean exists = Files.exists(Paths.get(path));
-        System.out.println(i + ": " + path + " [" + (exists ? "EXISTS" : "MISSING") + "]");
       }
-      
-      System.out.println("Main class: " + mainClass);
-      System.out.println("Base version: " + baseVersion);
 
       // Use main class from Fabric (which launches Fabric loader)
       mainClass = root.path("mainClass").asText();
@@ -129,17 +126,6 @@ public class FabricLauncher {
 
       mainClass = root.path("mainClass").asText();
       assetIndexId = root.path("assetIndex").path("id").asText();
-      
-      // Debug: Print vanilla version info
-      System.out.println("Vanilla version detected");
-      System.out.println("Main class: " + mainClass);
-      System.out.println("Asset index: " + assetIndexId);
-      System.out.println("Full classpath (" + classpath.size() + " entries):");
-      for (int i = 0; i < classpath.size(); i++) {
-        String path = classpath.get(i);
-        boolean exists = Files.exists(Paths.get(path));
-        System.out.println(i + ": " + path + " [" + (exists ? "EXISTS" : "MISSING") + "]");
-      }
     }
 
     // Launch arguments
@@ -163,16 +149,9 @@ public class FabricLauncher {
     }
     
     Path nativesDir = extractNativeLibraries(versionForNatives, baseDir, versionIdForNatives);
-    System.out.println("Natives directory: " + nativesDir);
 
     // Get OS name once for reuse
     String osName = System.getProperty("os.name").toLowerCase();
-
-    int requiredJavaMajor = resolveRequiredJavaMajor(root, baseDir);
-    if (requiredJavaMajor > 25) {
-      throw new IOException("This Minecraft version requires Java " + requiredJavaMajor
-          + ". OpenCraft is configured to use Java 25.");
-    }
 
     ConfigurationManager configManager = new ConfigurationManager();
     String javaPath = JavaRuntimeResolver.resolveJava25Executable(configManager);
@@ -236,7 +215,7 @@ public class FabricLauncher {
 
     List<String> command = builder.build();
     
-    System.out.println("Starting Minecraft " + versionId + "...");
+    LOGGER.info("Starting Minecraft {}...", versionId);
     ProcessBuilder pb = new ProcessBuilder(command);
     pb.directory(new File(gameDir));
     
@@ -252,7 +231,7 @@ public class FabricLauncher {
 
     // Don't wait for process - let it run independently
     // This prevents the launcher from freezing and allows proper game exit
-    System.out.println("Minecraft " + versionId + " started successfully");
+    LOGGER.info("Minecraft {} started successfully", versionId);
   }
 
   private static void checkAndDownloadFabricLibraries(String fabricVersionId, Path baseDir) {
@@ -284,11 +263,11 @@ public class FabricLauncher {
       }
 
       if (missingLibraries) {
-        System.out.println("Some Fabric libraries are missing. Downloading...");
+        LOGGER.info("Some Fabric libraries are missing. Downloading...");
         downloadFabricLibraries(fabricVersionId, baseDir);
       }
     } catch (Exception e) {
-      System.err.println("Warning: Could not check/download Fabric libraries: " + e.getMessage());
+      LOGGER.warn("Could not check/download Fabric libraries", e);
     }
   }
 
@@ -298,7 +277,7 @@ public class FabricLauncher {
       JsonNode root = mapper.readTree(fabricJson.toFile());
       JsonNode libraries = root.path("libraries");
 
-      System.out.println("Downloading missing Fabric libraries...");
+      LOGGER.info("Downloading missing Fabric libraries...");
 
       int downloaded = 0;
       int total = libraries.size();
@@ -314,9 +293,9 @@ public class FabricLauncher {
         }
       }
 
-      System.out.println("Downloaded " + downloaded + " Fabric libraries out of " + total + " total.");
+      LOGGER.info("Downloaded {} Fabric libraries out of {} total.", downloaded, total);
     } catch (Exception e) {
-      System.err.println("Error downloading Fabric libraries: " + e.getMessage());
+      LOGGER.error("Error downloading Fabric libraries", e);
     }
   }
 
@@ -355,22 +334,22 @@ public class FabricLauncher {
         try (InputStream in = response.body()) {
           Files.copy(in, libPath, StandardCopyOption.REPLACE_EXISTING);
         }
-        System.out.println("Downloaded: " + fileName);
+        LOGGER.info("Downloaded: {}", fileName);
         return true;
       } else {
-        System.err.println("Failed to download " + fileName + " (HTTP " + response.statusCode() + ")");
+        LOGGER.warn("Failed to download {} (HTTP {})", fileName, response.statusCode());
         return false;
       }
 
     } catch (Exception e) {
-      System.err.println("Error downloading library " + name + ": " + e.getMessage());
+      LOGGER.warn("Error downloading library {}", name, e);
       return false;
     }
   }
 
   private static void addFabricLibrariesToClasspath(JsonNode fabricRoot, Path baseDir, List<String> classpath) {
     JsonNode libraries = fabricRoot.path("libraries");
-    System.out.println("Processing " + libraries.size() + " Fabric libraries...");
+    LOGGER.debug("Processing {} Fabric libraries...", libraries.size());
 
     for (JsonNode lib : libraries) {
       // Check if this library is allowed for current OS/arch
@@ -380,7 +359,7 @@ public class FabricLauncher {
       // For Fabric libraries, they typically don't have download info, just name
       if (lib.has("name")) {
         String name = lib.get("name").asText();
-        System.out.println("Processing library: " + name);
+        LOGGER.debug("Processing library: {}", name);
         String[] parts = name.split(":");
         if (parts.length >= 3) {
           String group = parts[0].replace('.', '/');
@@ -391,23 +370,23 @@ public class FabricLauncher {
               .resolve(fileName);
           if (Files.exists(libPath)) {
             classpath.add(libPath.toAbsolutePath().toString());
-            System.out.println("  Added to classpath: " + libPath);
+            LOGGER.debug("Added to classpath: {}", libPath);
           } else {
-            System.err.println("Warning: Fabric library not found: " + libPath);
+            LOGGER.warn("Fabric library not found: {}", libPath);
 
             // Try to download it if we have a URL
             if (lib.has("url")) {
               String baseUrl = lib.get("url").asText();
-              System.out.println("  Attempting to download missing library: " + name);
+              LOGGER.info("Attempting to download missing library: {}", name);
               if (downloadLibrary(name, baseUrl, baseDir)) {
                 // Retry adding to classpath after download
                 if (Files.exists(libPath)) {
                   classpath.add(libPath.toAbsolutePath().toString());
-                  System.out.println("  Successfully downloaded and added: " + name);
+                  LOGGER.info("Successfully downloaded and added: {}", name);
                 }
               }
             } else {
-              System.err.println("  No download URL available for: " + name);
+              LOGGER.warn("No download URL available for: {}", name);
             }
           }
         }
@@ -425,33 +404,11 @@ public class FabricLauncher {
     }
   }
 
-  private static int resolveRequiredJavaMajor(JsonNode versionManifest, Path baseDir) throws IOException {
-    JsonNode targetManifest = versionManifest;
-
-    if (versionManifest.has("inheritsFrom")) {
-      String baseVersion = versionManifest.get("inheritsFrom").asText();
-      Path baseVersionJson = baseDir.resolve("versions/" + baseVersion + "/" + baseVersion + ".json");
-      if (Files.exists(baseVersionJson)) {
-        targetManifest = mapper.readTree(baseVersionJson.toFile());
-      }
-    }
-
-    return extractJavaMajor(targetManifest);
-  }
-
-  private static int extractJavaMajor(JsonNode manifest) {
-    JsonNode javaVersion = manifest.path("javaVersion");
-    if (javaVersion.has("majorVersion")) {
-      return javaVersion.get("majorVersion").asInt();
-    }
-    return 8;
-  }
-
-
   private static boolean isLibraryAllowed(JsonNode lib) {
     JsonNode rules = lib.path("rules");
-    if (rules.isMissingNode())
+    if (rules.isMissingNode()) {
       return true;
+    }
 
     for (JsonNode rule : rules) {
       String action = rule.get("action").asText();
@@ -459,27 +416,30 @@ public class FabricLauncher {
 
       if (os.isMissingNode()) {
         return "allow".equals(action);
-      } else {
-        String osName = os.path("name").asText();
-        if (matchesCurrentOS(osName)) {
-          return "allow".equals(action);
-        }
+      }
+
+      String osName = os.path("name").asText();
+      if (matchesCurrentOS(osName)) {
+        return "allow".equals(action);
       }
     }
+
     return true;
   }
 
   private static boolean matchesCurrentOS(String osName) {
     String currentOS = System.getProperty("os.name").toLowerCase();
-    if (currentOS.contains("win") && "windows".equals(osName))
+    if (currentOS.contains("win") && "windows".equals(osName)) {
       return true;
-    if (currentOS.contains("mac") && "osx".equals(osName))
+    }
+    if (currentOS.contains("mac") && "osx".equals(osName)) {
       return true;
-    if (currentOS.contains("nix") || currentOS.contains("nux"))
+    }
+    if (currentOS.contains("nix") || currentOS.contains("nux")) {
       return "linux".equals(osName);
+    }
     return false;
   }
-
   private static String getNativeClassifier() {
     String os = System.getProperty("os.name").toLowerCase();
     String arch = System.getProperty("os.arch").toLowerCase();
@@ -503,7 +463,7 @@ public class FabricLauncher {
    */
   private static Path extractNativeLibraries(JsonNode versionRoot, Path baseDir, String versionId) throws IOException {
     Path nativesDir = baseDir.resolve("libraries/natives/" + versionId);
-    
+
     // Clean and recreate natives directory
     if (Files.exists(nativesDir)) {
       deleteDirectory(nativesDir);
@@ -512,14 +472,14 @@ public class FabricLauncher {
 
     JsonNode libraries = versionRoot.path("libraries");
     String nativeKey = getNativeClassifier();
-    
+
     if (nativeKey == null) {
-      System.err.println("Warning: Could not determine native classifier for current platform");
+      LOGGER.warn("Could not determine native classifier for current platform");
       return nativesDir;
     }
 
-    System.out.println("Extracting native libraries for: " + nativeKey);
-    
+    LOGGER.info("Extracting native libraries for: {}", nativeKey);
+
     for (JsonNode lib : libraries) {
       // Check if this library is allowed for current OS
       if (!isLibraryAllowed(lib)) {
@@ -532,17 +492,17 @@ public class FabricLauncher {
         JsonNode nativeLib = classifiers.get(nativeKey);
         String path = nativeLib.get("path").asText();
         Path nativeJarPath = baseDir.resolve("libraries").resolve(path);
-        
+
         if (Files.exists(nativeJarPath)) {
-          System.out.println("Extracting natives from: " + nativeJarPath.getFileName());
+          LOGGER.debug("Extracting natives from: {}", nativeJarPath.getFileName());
           extractJar(nativeJarPath, nativesDir);
         } else {
-          System.err.println("Warning: Native library not found: " + nativeJarPath);
+          LOGGER.warn("Native library not found: {}", nativeJarPath);
         }
       }
     }
 
-    System.out.println("Native libraries extracted to: " + nativesDir);
+    LOGGER.info("Native libraries extracted to: {}", nativesDir);
     return nativesDir;
   }
 
@@ -554,15 +514,15 @@ public class FabricLauncher {
       ZipEntry entry;
       while ((entry = zis.getNextEntry()) != null) {
         String name = entry.getName();
-        
+
         // Skip META-INF and directories
         if (name.startsWith("META-INF/") || entry.isDirectory()) {
           continue;
         }
-        
+
         Path targetFile = targetDir.resolve(name);
         Files.createDirectories(targetFile.getParent());
-        
+
         try (FileOutputStream fos = new FileOutputStream(targetFile.toFile())) {
           byte[] buffer = new byte[8192];
           int len;
@@ -570,7 +530,7 @@ public class FabricLauncher {
             fos.write(buffer, 0, len);
           }
         }
-        
+
         zis.closeEntry();
       }
     }
@@ -587,7 +547,7 @@ public class FabricLauncher {
           try {
             Files.delete(path);
           } catch (IOException e) {
-            System.err.println("Failed to delete: " + path);
+            LOGGER.warn("Failed to delete: {}", path, e);
           }
         });
     }

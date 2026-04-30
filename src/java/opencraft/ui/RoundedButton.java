@@ -9,6 +9,17 @@ public class RoundedButton extends JButton {
   @SuppressWarnings("this-escape")
   public RoundedButton(String text) {
     super(text);
+    applyCustomStyle();
+  }
+
+  // @Override
+  // public void updateUI() {
+  //   super.updateUI();
+  //   setUI(new BasicButtonUI());
+  //   applyCustomStyle();
+  // }
+
+  private void applyCustomStyle() {
     setContentAreaFilled(false);
     setFocusPainted(false);
     setBorderPainted(false);
@@ -35,6 +46,19 @@ public class RoundedButton extends JButton {
     }
 
     g2.fillRoundRect(0, 0, getWidth(), getHeight(), 20, 20);
+//
+//    String text = getText();
+//    if (text != null && !text.isEmpty()) {
+//      g2.setFont(getFont());
+//      g2.setColor(isEnabled() ? getForeground() : UIManager.getColor("Button.disabledText"));
+//      FontMetrics fm = g2.getFontMetrics();
+//      int textWidth = fm.stringWidth(text);
+//      int textHeight = fm.getAscent();
+//      int x = (getWidth() - textWidth) / 2;
+//      int y = (getHeight() - fm.getHeight()) / 2 + textHeight;
+//      g2.drawString(text, x, y);
+//    }
+
     g2.dispose();
     super.paintComponent(g);
   }

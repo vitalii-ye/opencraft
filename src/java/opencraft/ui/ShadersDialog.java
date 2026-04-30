@@ -4,6 +4,8 @@ import opencraft.mods.InstalledMod;
 import opencraft.mods.ShaderManager;
 import opencraft.network.MinecraftVersionManager.MinecraftVersion;
 import opencraft.network.ModrinthApiClient.ModrinthProject;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -16,6 +18,7 @@ import java.util.List;
  * Automatically installs Iris shader mod when needed.
  */
 public class ShadersDialog extends JDialog {
+  private static final Logger LOGGER = LoggerFactory.getLogger(ShadersDialog.class);
   private static final long serialVersionUID = 1L;
 
   // @SuppressWarnings("serial")
@@ -365,7 +368,7 @@ public class ShadersDialog extends JDialog {
           }
         } catch (Exception e) {
           setStatus("Install error: " + e.getMessage());
-          e.printStackTrace();
+          LOGGER.error("Install error", e);
         }
       }
     };

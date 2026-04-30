@@ -2,6 +2,8 @@ package opencraft.network;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.File;
 import java.io.IOException;
@@ -21,6 +23,7 @@ import java.util.function.Consumer;
 
 public class MinecraftDownloader {
 
+  private static final Logger LOGGER = LoggerFactory.getLogger(MinecraftDownloader.class);
   private static final HttpClient client = HttpClient.newHttpClient();
   private static final ObjectMapper mapper = new ObjectMapper();
 
@@ -133,7 +136,7 @@ public class MinecraftDownloader {
     if (logger != null) {
       logger.accept(message);
     } else {
-      System.out.println(message);
+      LOGGER.info(message);
     }
   }
 
