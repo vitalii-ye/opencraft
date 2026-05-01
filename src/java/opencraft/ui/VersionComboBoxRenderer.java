@@ -1,7 +1,6 @@
 package opencraft.ui;
 
 import opencraft.network.MinecraftVersionManager.MinecraftVersion;
-import opencraft.network.MinecraftDownloader;
 import opencraft.utils.MinecraftPathResolver;
 
 import javax.swing.*;
@@ -18,7 +17,6 @@ public class VersionComboBoxRenderer extends JPanel implements ListCellRenderer<
   private static final long serialVersionUID = 1L;
 
   private final JLabel versionLabel;
-  private final JLabel snapshotBadge;
   private final JLabel fabricBadge;
   private final JLabel statusLabel;
 
@@ -38,12 +36,6 @@ public class VersionComboBoxRenderer extends JPanel implements ListCellRenderer<
     fabricBadge.setForeground(new Color(139, 195, 74)); // Light green color for Fabric
     fabricBadge.setBorder(BorderFactory.createEmptyBorder(5, 5, 5, 5));
 
-    // Snapshot badge
-    snapshotBadge = new JLabel("[Snapshot]");
-    snapshotBadge.setFont(new Font("Arial", Font.BOLD, 10));
-    snapshotBadge.setForeground(new Color(255, 167, 38)); // Orange for snapshot
-    snapshotBadge.setBorder(BorderFactory.createEmptyBorder(5, 5, 5, 5));
-
     // Right side: download status
     statusLabel = new JLabel("Downloaded");
     statusLabel.setFont(new Font("Arial", Font.PLAIN, 10));
@@ -53,7 +45,6 @@ public class VersionComboBoxRenderer extends JPanel implements ListCellRenderer<
     JPanel leftPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
     leftPanel.setOpaque(false);
     leftPanel.add(versionLabel);
-    leftPanel.add(snapshotBadge);
     leftPanel.add(fabricBadge);
 
     add(leftPanel, BorderLayout.WEST);
@@ -98,17 +89,12 @@ public class VersionComboBoxRenderer extends JPanel implements ListCellRenderer<
       boolean cellHasFocus) {
     if (value == null) {
       versionLabel.setText("");
-      snapshotBadge.setVisible(false);
       fabricBadge.setVisible(false);
       statusLabel.setVisible(false);
       return this;
     }
 
-    // Set the version text (base game version without [Fabric])
     versionLabel.setText(value.getBaseGameVersion());
-
-    // Show/hide Snapshot badge
-    snapshotBadge.setVisible(value.isSnapshot());
 
     // Show/hide Fabric badge
     fabricBadge.setVisible(value.isFabric());

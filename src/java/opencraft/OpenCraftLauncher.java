@@ -40,7 +40,7 @@ public class OpenCraftLauncher extends JFrame {
   private JButton downloadButton;
   private JButton screenshotsButton;
   private JButton modsButton;
-  private JProgressBar progressBar;
+  private JCheckBox showSnapshotsCheckBox;
   
   private final transient ConfigurationManager configManager;
   private final transient ProcessManager processManager;
@@ -105,6 +105,12 @@ public class OpenCraftLauncher extends JFrame {
       // Cache is valid (within TTL), use it immediately
       // LOGGER.info("Loading versions from cache ({} versions)", cachedVersions.size());
       populateVersionComboBox(cachedVersions);
+
+      // If snapshots are enabled but cache lacks them, force a full refresh.
+      if (configManager.isShowSnapshots() && !hasSnapshots(cachedVersions)) {
+        versionCacheManager.clearCache();
+        fetchVersionsInBackground();
+      }
 
       // Don't fetch in background if cache is fresh
       return;
@@ -278,7 +284,12 @@ public class OpenCraftLauncher extends JFrame {
       }
 
       // Add both vanilla and Fabric versions for each release
+      boolean showSnapshots = configManager.isShowSnapshots();
       for (MinecraftVersionManager.MinecraftVersion version : versions) {
+        if (!showSnapshots && !version.isRelease()) {
+          continue;
+        }
+
         // Add vanilla version
         versionComboBox.addItem(version);
         
@@ -334,7 +345,8 @@ public class OpenCraftLauncher extends JFrame {
   private void initializeGUI() {
     setTitle("OpenCraft Launcher");
     setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-    setSize(360, 450); // Increased height slightly
+    setSize(370, 470);
+    setResizable(false);
 
     // Create main panel
     JPanel mainPanel = new JPanel(new BorderLayout());
@@ -380,6 +392,37 @@ public class OpenCraftLauncher extends JFrame {
     
     // Custom renderer to show checkmark for downloaded versions
     versionComboBox.setRenderer(new VersionComboBoxRenderer());
+//    versionComboBox.setPrototypeDisplayValue(
+//        new MinecraftVersionManager.MinecraftVersion("1.21 [Snapshot] [Fabric]", "release", "", ""));
+
+    showSnapshotsCheckBox = new JCheckBox("Snapshots");
+    showSnapshotsCheckBox.setBackground(new Color(20, 20, 20));
+    showSnapshotsCheckBox.setForeground(Color.WHITE);
+    showSnapshotsCheckBox.setFocusPainted(false);
+    showSnapshotsCheckBox.setSelected(configManager.isShowSnapshots());
+    showSnapshotsCheckBox.addActionListener(e -> {
+      configManager.setShowSnapshots(showSnapshotsCheckBox.isSelected());
+      configManager.save();
+
+      List<MinecraftVersionManager.MinecraftVersion> currentVersions = readCacheDirectly();
+      boolean wantsSnapshots = showSnapshotsCheckBox.isSelected();
+      boolean cacheHasSnapshots = hasSnapshots(currentVersions);
+
+      if (currentVersions != null && !currentVersions.isEmpty()) {
+        if (wantsSnapshots && !cacheHasSnapshots) {
+          // Cache likely contains only releases; force a full refresh without ETag.
+          versionCacheManager.clearCache();
+          fetchVersionsInBackground();
+          return;
+        }
+
+        populateVersionComboBox(currentVersions);
+        return;
+      }
+
+      // Cache missing or unreadable; fetch from server
+      fetchVersionsInBackground();
+    });
 
     JPanel formPanel = new JPanel(new GridLayout(2, 1, 0, 10));
     formPanel.setBackground(new Color(20, 20, 20));
@@ -389,6 +432,7 @@ public class OpenCraftLauncher extends JFrame {
     versionPanel.setBackground(new Color(20, 20, 20));
     
     versionPanel.add(versionComboBox, BorderLayout.CENTER);
+    versionPanel.add(showSnapshotsCheckBox, BorderLayout.EAST);
     formPanel.add(versionPanel);
 
     gbc.gridx = 0;
@@ -588,6 +632,7 @@ public class OpenCraftLauncher extends JFrame {
               if (!java.nio.file.Files.exists(vanillaLibs)) {
                 // Download vanilla first
                 publish("Downloading vanilla " + finalVersion.getBaseGameVersion() + "...");
+
                 java.util.List<MinecraftVersionManager.MinecraftVersion> versions = 
                     MinecraftVersionManager.fetchAvailableVersions();
 
@@ -977,5 +1022,19 @@ public class OpenCraftLauncher extends JFrame {
     SwingUtilities.invokeLater(() -> {
       new OpenCraftLauncher().setVisible(true);
     });
+  }
+
+  private boolean hasSnapshots(List<MinecraftVersionManager.MinecraftVersion> versions) {
+    if (versions == null) {
+      return false;
+    }
+
+    for (MinecraftVersionManager.MinecraftVersion version : versions) {
+      if (version.isSnapshot()) {
+        return true;
+      }
+    }
+
+    return false;
   }
 }

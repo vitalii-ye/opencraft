@@ -57,13 +57,10 @@ public class MinecraftVersionManager {
     }
 
     /**
-     * Returns the display name for the UI (e.g., "1.21 [Fabric]").
+     * Returns the display name for the UI
      */
     public String getDisplayName() {
-      if (fabric) {
-        return baseGameVersion + " [Fabric]";
-      }
-      return id;
+      return baseGameVersion;
     }
 
     public String getType() {
@@ -227,34 +224,5 @@ public class MinecraftVersionManager {
     }
 
     return releaseVersions;
-  }
-
-  /**
-   * Gets the latest release version
-   */
-  public static MinecraftVersion getLatestRelease() throws IOException, InterruptedException {
-    HttpRequest request = HttpRequest.newBuilder(URI.create(VERSION_MANIFEST_URL))
-        .GET()
-        .build();
-
-    HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
-    JsonNode root = mapper.readTree(response.body());
-
-    JsonNode latest = root.path("latest");
-    String latestReleaseId = latest.get("release").asText();
-
-    // Find the version details for the latest release
-    JsonNode versionsArray = root.path("versions");
-    for (JsonNode versionNode : versionsArray) {
-      String id = versionNode.get("id").asText();
-      if (latestReleaseId.equals(id)) {
-        String type = versionNode.get("type").asText();
-        String url = versionNode.get("url").asText();
-        String releaseTime = versionNode.get("releaseTime").asText();
-        return new MinecraftVersion(id, type, url, releaseTime);
-      }
-    }
-
-    throw new RuntimeException("Could not find latest release version: " + latestReleaseId);
   }
 }

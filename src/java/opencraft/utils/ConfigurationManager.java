@@ -13,7 +13,7 @@ public class ConfigurationManager {
     private static final String CONFIG_FILE = "launcher_options.txt";
     private static final String KEY_USERNAME = "username";
     private static final String KEY_LAST_VERSION = "lastVersion";
-    private static final String KEY_JAVA_25_PATH = "java25Path";
+    private static final String KEY_SHOW_SNAPSHOTS = "showSnapshots";
     private final Properties properties;
     private final Path configPath;
 
@@ -57,5 +57,11 @@ public class ConfigurationManager {
         properties.setProperty(KEY_LAST_VERSION, version);
     }
 
+    public boolean isShowSnapshots() {
+        return Boolean.parseBoolean(properties.getProperty(KEY_SHOW_SNAPSHOTS, "false"));
+    }
 
+    public void setShowSnapshots(boolean show) {
+        properties.setProperty(KEY_SHOW_SNAPSHOTS, String.valueOf(show));
+    }
 }
